@@ -689,8 +689,8 @@
     // =========================================================================
     // ВСТАВЬ СВОИ КЛЮЧИ SUPABASE СЮДА ПЕРЕД СОХРАНЕНИЕМ НА GITHUB PAGES
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = 'YOUR_SUPABASE_URL';
-    const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const DEFAULT_SUPABASE_URL = 'https://ljulelwkvomhqofnmayk.supabase.co';
+    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Gpk4xUrImYJFmwShuh4VrQ_pO_VOMIf';
     // =========================================================================
 
     let sb = null;
@@ -782,10 +782,10 @@
     }
 
     function getCredentials() {
-      const url = DEFAULT_SUPABASE_URL !== 'https://ljulelwkvomhqofnmayk.supabase.co'
+      const url = DEFAULT_SUPABASE_URL !== 'YOUR_SUPABASE_URL'
         ? DEFAULT_SUPABASE_URL
         : (localStorage.getItem('sb_url') || '');
-      const key = DEFAULT_SUPABASE_ANON_KEY !== 'sb_publishable_Gpk4xUrImYJFmwShuh4VrQ_pO_VOMIf'
+      const key = DEFAULT_SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY'
         ? DEFAULT_SUPABASE_ANON_KEY
         : (localStorage.getItem('sb_key') || '');
       return { url: url.trim(), key: key.trim() };
@@ -831,4 +831,869 @@
       }
     }
 
-    async function connectRoom(room
+    async function connectRoom(roomCode) {
+      currentRoom = roomCode.trim().toUpperCase();
+      document.getElementById('authRoomInput').value = currentRoom;
+      document.getElementById('roomBadge').textContent = `Комната: ${currentRoom}`;
+
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', currentRoom);
+      window.history.replaceState({}, '', url);
+
+      if (realtimeChannel && sb) {
+        await sb.removeChannel(realtimeChannel);
+      }
+
+      currentUser = null;
+      await loadRoomData();
+      restoreSessionIfValid();
+      updateShellVisibility();
+
+      realtimeChannel = sb
+        .channel('room-' + currentRoom)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'players', filter: `room_code=eq.${currentRoom}` }, () => loadRoomData())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'games', filter: `room_code=eq.${currentRoom}` }, () => loadRoomData())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments', filter: `room_code=eq.${currentRoom}` }, () => loadRoomData())
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            setStatus(true, `Подключено • Комната ${currentRoom}`);
+          } else if (status === 'CHANNEL_ERROR') {
+            setStatus(false, 'Ошибка Realtime-канала');
+          }
+        });
+    }
+
+    async function changeRoomFromAuth() {
+      const val = document.getElementById('authRoomInput').value.trim().toUpperCase();
+      if (!val) return;
+      await connectRoom(val);
+      showToast(`Комната изменена на ${val}`);
+    }
+
+    async function loadRoomData() {
+      if (!sb) return;
+      const [pRes, gRes, aRes] = await Promise.all([
+        sb.from('players').select('*').eq('room_code', currentRoom).order('created_at', { ascending: true }),
+        sb.from('games').select('*').eq('room_code', currentRoom).order('created_at', { ascending: true }),
+        sb.from('assignments').select('*').eq('room_code', currentRoom).order('created_at', { ascending: true })
+      ]);
+
+      if (pRes.error || gRes.error || aRes.error) {
+        const err = pRes.error || gRes.error || aRes.error;
+        showAuthAlert('Ошибка БД: ' + err.message);
+        const globalAlert = document.getElementById('globalAlert');
+        globalAlert.style.display = 'block';
+        globalAlert.textContent = 'Ошибка БД: ' + err.message;
+        return;
+      }
+
+      state.players = pRes.data || [];
+      state.games = gRes.data || [];
+      state.assignments = aRes.data || [];
+
+      if (currentUser) {
+        const updated = state.players.find(p => p.id === currentUser.id);
+        if (updated) {
+          currentUser = updated;
+        } else {
+          currentUser = null;
+          clearSession();
+          updateShellVisibility();
+          return;
+        }
+      }
+
+      if (currentUser) {
+        renderAll();
+      }
+    }
+
+    function restoreSessionIfValid() {
+      const saved = getSavedSession();
+      if (!saved) return;
+      const found = state.players.find(p => p.id === saved.playerId);
+      if (found && (!found.password_hash || found.password_hash === saved.passHash)) {
+        currentUser = found;
+      } else {
+        clearSession();
+      }
+    }
+
+    // =========================================================================
+    // АВТОРИЗАЦИЯ И РЕГИСТРАЦИЯ
+    // =========================================================================
+    function setAuthMode(mode) {
+      authMode = mode;
+      hideAuthAlert();
+      document.getElementById('tabLoginBtn').classList.toggle('active', mode === 'login');
+      document.getElementById('tabRegisterBtn').classList.toggle('active', mode === 'register');
+      document.getElementById('registerExtraFields').style.display = mode === 'register' ? 'block' : 'none';
+      document.getElementById('authSubmitBtn').textContent = mode === 'register'
+        ? 'Создать аккаунт и войти'
+        : 'Войти в комнату';
+    }
+
+    function showAuthAlert(msg) {
+      const box = document.getElementById('authAlert');
+      box.style.display = 'block';
+      box.textContent = msg;
+    }
+
+    function hideAuthAlert() {
+      document.getElementById('authAlert').style.display = 'none';
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!sb) return;
+      hideAuthAlert();
+
+      const name = document.getElementById('authNameInput').value.trim();
+      const pass = document.getElementById('authPassInput').value;
+      if (!name || pass.length < 4) {
+        return showAuthAlert('Введи имя и пароль (минимум 4 символа).');
+      }
+
+      const passHash = await hashPassword(pass);
+      const existing = state.players.find(p => p.name.toLowerCase() === name.toLowerCase());
+
+      if (authMode === 'register') {
+        if (existing) {
+          return showAuthAlert('Игрок с таким именем уже есть в этой комнате. Переключись на вкладку «Войти».');
+        }
+
+        const hasHost = state.players.some(p => p.is_host);
+        const { data, error } = await sb
+          .from('players')
+          .insert({
+            room_code: currentRoom,
+            name,
+            platinum_ready: document.getElementById('authPlatInput').checked,
+            password_hash: passHash,
+            is_host: !hasHost
+          })
+          .select()
+          .single();
+
+        if (error) return showAuthAlert('Не удалось создать аккаунт: ' + error.message);
+
+        currentUser = data;
+        saveSession(data.id, passHash);
+        await loadRoomData();
+        updateShellVisibility();
+        showToast(`Добро пожаловать, ${data.name}!`);
+        return;
+      }
+
+      // Вход
+      if (!existing) {
+        return showAuthAlert('Аккаунт с таким именем не найден в этой комнате. Зарегистрируйся во вкладке «Регистрация».');
+      }
+
+      // Если игрок был создан до обновления (без пароля) — привязываем новый пароль при первом входе
+      if (!existing.password_hash) {
+        const { data, error } = await sb
+          .from('players')
+          .update({ password_hash: passHash })
+          .eq('id', existing.id)
+          .select()
+          .single();
+        if (error) return showAuthAlert('Ошибка привязки пароля: ' + error.message);
+        currentUser = data;
+        saveSession(data.id, passHash);
+        await loadRoomData();
+        updateShellVisibility();
+        showToast('Пароль установлен, вход выполнен!');
+        return;
+      }
+
+      if (existing.password_hash !== passHash) {
+        return showAuthAlert('Неверный пароль или PIN-код.');
+      }
+
+      currentUser = existing;
+      saveSession(existing.id, passHash);
+      updateShellVisibility();
+      renderAll();
+      showToast(`С возвращением, ${existing.name}!`);
+    }
+
+    function logout() {
+      currentUser = null;
+      clearSession();
+      document.getElementById('authPassInput').value = '';
+      updateShellVisibility();
+      showToast('Вы вышли из аккаунта');
+    }
+
+    function updateShellVisibility() {
+      const loggedIn = Boolean(currentUser);
+      document.getElementById('authShell').style.display = loggedIn ? 'none' : 'flex';
+      document.getElementById('appShell').style.display = loggedIn ? 'flex' : 'none';
+      if (loggedIn) {
+        renderAll();
+      }
+    }
+
+    // =========================================================================
+    // НАВИГАЦИЯ ПО ЭКРАНАМ
+    // =========================================================================
+    function switchView(viewName) {
+      activeView = viewName;
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(`view-${viewName}`).classList.add('active');
+      document.querySelectorAll('.nav-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === viewName);
+      });
+    }
+
+    function copyInviteLink() {
+      navigator.clipboard.writeText(window.location.href);
+      showToast('Ссылка на комнату скопирована!');
+    }
+
+    // =========================================================================
+    // ДЕЙСТВИЯ ПОЛЬЗОВАТЕЛЯ (ТОЛЬКО СВОЙ АККАУНТ)
+    // =========================================================================
+    async function toggleMyPlatinum() {
+      if (!sb || !currentUser) return;
+      const { error } = await sb
+        .from('players')
+        .update({ platinum_ready: !currentUser.platinum_ready })
+        .eq('id', currentUser.id);
+      if (error) showToast('Ошибка: ' + error.message);
+    }
+
+    async function claimHost() {
+      if (!sb || !currentUser) return;
+      if (state.players.some(p => p.is_host)) {
+        return showToast('У комнаты уже есть организатор');
+      }
+      await sb.from('players').update({ is_host: true }).eq('id', currentUser.id);
+      showToast('Вы стали организатором комнаты');
+    }
+
+    async function transferHost(targetId) {
+      if (!sb || !currentUser?.is_host) return;
+      if (!confirm('Передать права организатора этому участнику?')) return;
+      await sb.from('players').update({ is_host: false }).eq('id', currentUser.id);
+      await sb.from('players').update({ is_host: true }).eq('id', targetId);
+      showToast('Права организатора переданы');
+    }
+
+    function togglePlatHoursInput() {
+      const rule = document.getElementById('gamePlatRuleSelect').value;
+      const platInput = document.getElementById('platHoursInput');
+      if (rule === 'forbidden') {
+        platInput.disabled = true;
+        platInput.required = false;
+        platInput.value = '';
+        platInput.placeholder = 'Не требуется';
+      } else {
+        platInput.disabled = false;
+        platInput.required = true;
+        platInput.placeholder = 'Например, 95';
+      }
+      updateLevelPreview();
+    }
+
+    function updateLevelPreview() {
+      const baseVal = document.getElementById('baseHoursInput').value;
+      const platVal = document.getElementById('platHoursInput').value;
+      const rule = document.getElementById('gamePlatRuleSelect').value;
+
+      const baseBadge = document.getElementById('baseLvlPreview');
+      const platBadge = document.getElementById('platLvlPreview');
+
+      if (baseVal) {
+        baseBadge.style.display = 'inline-flex';
+        baseBadge.textContent = `${calcLevel(baseVal)} ур.`;
+      } else {
+        baseBadge.style.display = 'none';
+      }
+
+      if (rule !== 'forbidden' && platVal) {
+        platBadge.style.display = 'inline-flex';
+        platBadge.textContent = `${calcLevel(platVal)} ур.`;
+      } else {
+        platBadge.style.display = 'none';
+      }
+    }
+
+    async function addGame(e) {
+      e.preventDefault();
+      if (!sb || !currentUser) return;
+
+      const title = document.getElementById('gameTitleInput').value.trim();
+      const rule = document.getElementById('gamePlatRuleSelect').value;
+      const baseHours = Number(document.getElementById('baseHoursInput').value);
+      const platHours = rule === 'forbidden'
+        ? baseHours
+        : Number(document.getElementById('platHoursInput').value);
+
+      if (!title || !baseHours) return;
+
+      const { error } = await sb.from('games').insert({
+        room_code: currentRoom,
+        author_id: currentUser.id, // Всегда привязывается строго к текущему аккаунту
+        title,
+        platinum_rule: rule,
+        base_hours: baseHours,
+        plat_hours: platHours,
+        base_level: calcLevel(baseHours),
+        plat_level: calcLevel(platHours)
+      });
+
+      if (error) return showToast('Ошибка: ' + error.message);
+
+      document.getElementById('gameTitleInput').value = '';
+      document.getElementById('baseHoursInput').value = '';
+      if (rule !== 'forbidden') document.getElementById('platHoursInput').value = '';
+      updateLevelPreview();
+      showToast(`Игра «${title}» добавлена!`);
+    }
+
+    async function deleteMyGame(gameId) {
+      if (!sb || !currentUser) return;
+      const game = state.games.find(g => g.id === gameId);
+      if (!game || game.author_id !== currentUser.id) {
+        return showToast('Можно удалять только свои игры');
+      }
+      await sb.from('games').delete().eq('id', gameId).eq('author_id', currentUser.id);
+    }
+
+    async function seedDemoData() {
+      if (!sb || !currentUser?.is_host) return;
+      if (!confirm('Добавить 3 тестовых аккаунта (пароль: 1234) и 8 игр для проверки жеребьёвки?')) return;
+
+      const demoHash = await hashPassword('1234');
+      const demoPlayers = [
+        { room_code: currentRoom, name: 'Дмитрий (демо)', platinum_ready: false, password_hash: demoHash, is_host: false },
+        { room_code: currentRoom, name: 'Максим (демо)', platinum_ready: true, password_hash: demoHash, is_host: false },
+        { room_code: currentRoom, name: 'Сергей (демо)', platinum_ready: true, password_hash: demoHash, is_host: false }
+      ];
+
+      const { data: inserted, error } = await sb.from('players').insert(demoPlayers).select();
+      if (error || !inserted) return showToast('Ошибка: ' + error?.message);
+
+      const [p1, p2, p3] = inserted;
+      const demoGames = [
+        { author_id: currentUser.id, title: 'Hades', platinum_rule: 'optional', base_hours: 25, plat_hours: 95 },
+        { author_id: currentUser.id, title: 'Stray', platinum_rule: 'required', base_hours: 6, plat_hours: 12 },
+        { author_id: p1.id, title: 'Sekiro: Shadows Die Twice', platinum_rule: 'optional', base_hours: 35, plat_hours: 75 },
+        { author_id: p1.id, title: 'Witcher 3: Wild Hunt', platinum_rule: 'forbidden', base_hours: 65, plat_hours: 150 },
+        { author_id: p2.id, title: 'Hollow Knight', platinum_rule: 'optional', base_hours: 30, plat_hours: 110 },
+        { author_id: p2.id, title: 'Katana ZERO', platinum_rule: 'forbidden', base_hours: 5, plat_hours: 15 },
+        { author_id: p3.id, title: 'Elden Ring', platinum_rule: 'optional', base_hours: 60, plat_hours: 120 },
+        { author_id: p3.id, title: 'Resident Evil 4 Remake', platinum_rule: 'required', base_hours: 18, plat_hours: 55 }
+      ].map(g => ({
+        ...g,
+        room_code: currentRoom,
+        base_level: calcLevel(g.base_hours),
+        plat_level: calcLevel(g.plat_hours)
+      }));
+
+      await sb.from('games').insert(demoGames);
+      showToast('Демо-игроки (пароль 1234) и игры добавлены!');
+    }
+
+    // =========================================================================
+    // АЛГОРИТМ ГЛОБАЛЬНОЙ ЖЕРЕБЬЁВКИ
+    // =========================================================================
+    function buildOptions(player, game) {
+      if (game.author_id === player.id) return [];
+
+      if (game.platinum_rule === 'required') {
+        if (!player.platinum_ready) return [];
+        return [{ mode: 'platinum', level: game.plat_level, priority: 1 }];
+      }
+
+      if (game.platinum_rule === 'forbidden') {
+        return [{ mode: 'normal', level: game.base_level, priority: 1 }];
+      }
+
+      if (player.platinum_ready) {
+        const opts = [{ mode: 'platinum', level: game.plat_level, priority: 1 }];
+        if (game.base_level !== game.plat_level) {
+          opts.push({ mode: 'normal', level: game.base_level, priority: 2 });
+        }
+        return opts;
+      }
+
+      return [{ mode: 'normal', level: game.base_level, priority: 1 }];
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function solveAssignments(players, games, allowPartial) {
+      const n = players.length;
+      if (n < 2) return { error: 'Нужно минимум 2 участника для жеребьёвки.' };
+      if (games.length < n) return { error: `Игр в пуле (${games.length}) меньше, чем участников (${n}).` };
+
+      const compat = Array.from({ length: n }, (_, pIdx) =>
+        games.map((g, gIdx) => ({ gIdx, opts: buildOptions(players[pIdx], g) }))
+          .filter(item => item.opts.length > 0)
+      );
+
+      for (let pIdx = 0; pIdx < n; pIdx++) {
+        if (compat[pIdx].length === 0) {
+          return { error: `Для игрока «${players[pIdx].name}» нет ни одной подходящей чужой игры.` };
+        }
+      }
+
+      const MAX_RESTARTS = 25;
+      const MAX_STEPS = 12000;
+
+      for (let attempt = 0; attempt < MAX_RESTARTS; attempt++) {
+        const usedGames = new Uint8Array(games.length);
+        const sums = new Int32Array(n);
+        const picked = Array.from({ length: n }, () => []);
+        let steps = 0;
+        const shuffledCompat = compat.map(list => shuffle(list));
+
+        function backtrackExact() {
+          if (++steps > MAX_STEPS) return false;
+          let bestPlayer = -1;
+          let bestMoves = null;
+
+          for (let p = 0; p < n; p++) {
+            const need = 3 - sums[p];
+            if (need === 0) continue;
+
+            const moves = [];
+            for (const item of shuffledCompat[p]) {
+              if (usedGames[item.gIdx]) continue;
+              for (const opt of item.opts) {
+                if (opt.level <= need) moves.push({ gIdx: item.gIdx, opt });
+              }
+            }
+
+            if (moves.length === 0) return false;
+            if (!bestMoves || moves.length < bestMoves.length) {
+              bestPlayer = p;
+              bestMoves = moves;
+            }
+          }
+
+          if (bestPlayer === -1) return true;
+          bestMoves.sort((a, b) => a.opt.priority - b.opt.priority);
+
+          for (const move of bestMoves) {
+            usedGames[move.gIdx] = 1;
+            sums[bestPlayer] += move.opt.level;
+            picked[bestPlayer].push({
+              player_id: players[bestPlayer].id,
+              game_id: games[move.gIdx].id,
+              assigned_mode: move.opt.mode,
+              assigned_level: move.opt.level
+            });
+
+            if (backtrackExact()) return true;
+
+            picked[bestPlayer].pop();
+            sums[bestPlayer] -= move.opt.level;
+            usedGames[move.gIdx] = 0;
+          }
+          return false;
+        }
+
+        if (backtrackExact()) return { assignments: picked.flat(), partial: false };
+      }
+
+      if (!allowPartial) {
+        return {
+          error: 'Не удалось собрать ровно 3 уровня каждому игроку. Добавьте ещё игр на 1–2 уровня или включите опцию неполного добора.'
+        };
+      }
+
+      const usedGames = new Uint8Array(games.length);
+      const sums = new Int32Array(n);
+      const picked = Array.from({ length: n }, () => []);
+      let progress = true;
+
+      while (progress) {
+        progress = false;
+        const order = shuffle([...Array(n).keys()]).sort((a, b) => sums[a] - sums[b]);
+        for (const p of order) {
+          const need = 3 - sums[p];
+          if (need <= 0) continue;
+          const candidates = [];
+          for (const item of shuffle(compat[p])) {
+            if (usedGames[item.gIdx]) continue;
+            for (const opt of item.opts) {
+              if (opt.level <= need) candidates.push({ gIdx: item.gIdx, opt });
+            }
+          }
+          if (candidates.length > 0) {
+            candidates.sort((a, b) => a.opt.priority - b.opt.priority || b.opt.level - a.opt.level);
+            const chosen = candidates[0];
+            usedGames[chosen.gIdx] = 1;
+            sums[p] += chosen.opt.level;
+            picked[p].push({
+              player_id: players[p].id,
+              game_id: games[chosen.gIdx].id,
+              assigned_mode: chosen.opt.mode,
+              assigned_level: chosen.opt.level
+            });
+            progress = true;
+          }
+        }
+      }
+
+      const flat = picked.flat();
+      if (flat.length === 0) return { error: 'Не удалось подобрать ни одной пары.' };
+      return { assignments: flat, partial: true };
+    }
+
+    async function runGlobalDraw() {
+      if (!sb || !currentUser?.is_host) return showToast('Жеребьёвку может запускать только организатор');
+      const diag = document.getElementById('drawDiagnostics');
+      diag.style.display = 'none';
+
+      const allowPartial = document.getElementById('allowPartialInput').checked;
+      const res = solveAssignments(state.players, state.games, allowPartial);
+      if (res.error) {
+        diag.className = 'alert alert-error';
+        diag.style.display = 'block';
+        diag.textContent = '⚠️ ' + res.error;
+        return;
+      }
+
+      const btn = document.getElementById('runDrawBtn');
+      btn.disabled = true;
+
+      await sb.from('assignments').delete().eq('room_code', currentRoom);
+      const rows = res.assignments.map(item => ({
+        room_code: currentRoom,
+        player_id: item.player_id,
+        game_id: item.game_id,
+        assigned_mode: item.assigned_mode,
+        assigned_level: item.assigned_level,
+        revealed: false
+      }));
+
+      const { error } = await sb.from('assignments').insert(rows);
+      btn.disabled = false;
+
+      if (error) {
+        diag.className = 'alert alert-error';
+        diag.style.display = 'block';
+        diag.textContent = 'Ошибка сохранения: ' + error.message;
+        return;
+      }
+
+      if (res.partial) {
+        diag.className = 'alert alert-info';
+        diag.style.display = 'block';
+        diag.textContent = 'ℹ️ Сработал неполный добор: часть игроков получила меньше 3 уровней из-за нехватки комбинаций.';
+      }
+      showToast('Жеребьёвка проведена!');
+    }
+
+    async function spinAndReveal(playerId) {
+      if (!sb || !currentUser) return;
+      if (playerId !== currentUser.id && !currentUser.is_host) {
+        return showToast('Открывать можно только свою карточку');
+      }
+
+      const ticker = document.getElementById(`ticker-${playerId}`);
+      const btn = document.getElementById(`spin-btn-${playerId}`);
+      if (btn) btn.disabled = true;
+
+      const titles = state.games.map(g => g.title);
+      if (ticker && titles.length > 0) {
+        let ticks = 0;
+        await new Promise(resolve => {
+          const timer = setInterval(() => {
+            ticker.textContent = '🎲 ' + titles[Math.floor(Math.random() * titles.length)];
+            if (++ticks >= 16) {
+              clearInterval(timer);
+              resolve();
+            }
+          }, 85);
+        });
+      }
+
+      await sb
+        .from('assignments')
+        .update({ revealed: true })
+        .eq('room_code', currentRoom)
+        .eq('player_id', playerId);
+    }
+
+    async function revealAll() {
+      if (!sb || !currentUser?.is_host) return;
+      await sb.from('assignments').update({ revealed: true }).eq('room_code', currentRoom);
+    }
+
+    async function resetDraw() {
+      if (!sb || !currentUser?.is_host) return;
+      if (!confirm('Сбросить текущие результаты жеребьёвки?')) return;
+      await sb.from('assignments').delete().eq('room_code', currentRoom);
+      document.getElementById('drawDiagnostics').style.display = 'none';
+    }
+
+    function copyResultsText() {
+      const lines = [`🎮 Итоги жеребьёвки (${currentRoom}):`, ''];
+      for (const p of state.players) {
+        const list = state.assignments.filter(a => a.player_id === p.id);
+        const total = list.reduce((s, a) => s + a.assigned_level, 0);
+        lines.push(`👤 ${p.name} (${total}/3 ур.):`);
+        if (list.length === 0) {
+          lines.push('   — нет выпавших игр');
+        } else {
+          for (const a of list) {
+            const game = state.games.find(g => g.id === a.game_id);
+            const modeStr = a.assigned_mode === 'platinum' ? '🏆 Платина' : '🎮 Обычное прохождение';
+            lines.push(`   • ${game ? game.title : 'Игра'} — ${modeStr} (${a.assigned_level} ур.)`);
+          }
+        }
+        lines.push('');
+      }
+      navigator.clipboard.writeText(lines.join('\n'));
+      showToast('Итоги скопированы в буфер обмена!');
+    }
+
+    // =========================================================================
+    // РЕНДЕР ЭКРАНОВ
+    // =========================================================================
+    function renderGameBadges(g) {
+      if (g.platinum_rule === 'required') {
+        return `<span class="badge badge-plat">🔥 Принципиально платина (${g.plat_hours}ч • ${g.plat_level} ур.)</span>`;
+      }
+      if (g.platinum_rule === 'forbidden') {
+        return `<span class="badge badge-forbid">🚫 Без платины (${g.base_hours}ч • ${g.base_level} ур.)</span>`;
+      }
+      return `
+        <span class="badge badge-norm">Обычн: ${g.base_hours}ч (${g.base_level} ур.)</span>
+        <span class="badge badge-plat">Платина: ${g.plat_hours}ч (${g.plat_level} ур.)</span>
+      `;
+    }
+
+    function renderAll() {
+      if (!currentUser) return;
+      const myGames = state.games.filter(g => g.author_id === currentUser.id);
+
+      document.getElementById('currentUserBadge').innerHTML =
+        `👤 ${escapeHtml(currentUser.name)}${currentUser.is_host ? ' • 👑 Хост' : ''}`;
+      document.getElementById('navPlayersCount').textContent = state.players.length;
+      document.getElementById('navMyGamesCount').textContent = myGames.length;
+      document.getElementById('navAllGamesCount').textContent = state.games.length;
+      document.getElementById('navDrawBadge').textContent = state.assignments.length > 0 ? 'Готово' : 'Ожидание';
+
+      renderProfile();
+      renderMyGames(myGames);
+      renderPool();
+      renderDraw();
+    }
+
+    function renderProfile() {
+      const myCount = state.games.filter(g => g.author_id === currentUser.id).length;
+      document.getElementById('myProfileBox').innerHTML = `
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <strong style="font-size: 1.05rem;">${escapeHtml(currentUser.name)}</strong>
+          ${currentUser.is_host ? '<span class="badge badge-host">👑 Организатор</span>' : ''}
+          <span class="badge badge-lvl">Предложено игр: ${myCount}</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <button class="btn-sm ${currentUser.platinum_ready ? 'btn-gold' : ''}" onclick="toggleMyPlatinum()">
+            ${currentUser.platinum_ready ? '🏆 Готов на платину (нажми, чтобы выкл.)' : '🎮 Без платины (нажми, чтобы вкл.)'}
+          </button>
+          <button class="btn-sm btn-primary" onclick="switchView('my-games')">+ Добавить игру</button>
+        </div>
+      `;
+
+      const hasHost = state.players.some(p => p.is_host);
+      document.getElementById('claimHostBtn').style.display = hasHost ? 'none' : 'inline-block';
+      document.getElementById('demoBtn').style.display = currentUser.is_host ? 'inline-block' : 'none';
+      document.getElementById('playersCount').textContent = state.players.length;
+
+      const list = document.getElementById('playersList');
+      list.innerHTML = state.players.map(p => {
+        const count = state.games.filter(g => g.author_id === p.id).length;
+        const isMe = p.id === currentUser.id;
+        return `
+          <div class="item-row">
+            <div style="display: flex; align-items: center; gap: 9px; flex-wrap: wrap;">
+              <strong>${escapeHtml(p.name)}${isMe ? ' (вы)' : ''}</strong>
+              ${p.is_host ? '<span class="badge badge-host">👑 Хост</span>' : ''}
+              <span class="badge ${p.platinum_ready ? 'badge-plat' : 'badge-norm'}">
+                ${p.platinum_ready ? '🏆 Готов на платину' : '🎮 Без платины'}
+              </span>
+              <span class="badge badge-lvl">Игр: ${count}</span>
+            </div>
+            ${currentUser.is_host && !isMe ? `<button class="btn-sm" onclick="transferHost('${p.id}')">Передать хоста</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMyGames(myGames) {
+      document.getElementById('myGamesCount').textContent = myGames.length;
+      const list = document.getElementById('myGamesList');
+
+      if (myGames.length === 0) {
+        list.innerHTML = '<p class="muted">Ты ещё не предложил ни одной игры. Добавь первую игру в форме выше.</p>';
+        return;
+      }
+
+      list.innerHTML = myGames.map(g => `
+        <div class="item-row">
+          <div>
+            <strong>${escapeHtml(g.title)}</strong>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+              ${renderGameBadges(g)}
+            </div>
+          </div>
+          <button class="btn-sm btn-danger" onclick="deleteMyGame('${g.id}')">Удалить</button>
+        </div>
+      `).join('');
+    }
+
+    function renderPool() {
+      document.getElementById('gamesCount').textContent = state.games.length;
+      const hideForeign = document.getElementById('spoilerModeInput').checked;
+      const playerMap = Object.fromEntries(state.players.map(p => [p.id, p.name]));
+
+      const lvl1 = state.games.filter(g => g.base_level === 1 || g.plat_level === 1).length;
+      const lvl2 = state.games.filter(g => g.base_level === 2 || g.plat_level === 2).length;
+      const lvl3 = state.games.filter(g => g.base_level === 3 || g.plat_level === 3).length;
+
+      document.getElementById('poolStats').innerHTML = `
+        <div class="stat-box"><div class="muted">Всего игр</div><div class="stat-val">${state.games.length}</div></div>
+        <div class="stat-box"><div class="muted">Вариантов 1 ур.</div><div class="stat-val">${lvl1}</div></div>
+        <div class="stat-box"><div class="muted">Вариантов 2 ур.</div><div class="stat-val">${lvl2}</div></div>
+        <div class="stat-box"><div class="muted">Вариантов 3 ур.</div><div class="stat-val">${lvl3}</div></div>
+      `;
+
+      const list = document.getElementById('poolGamesList');
+      if (state.games.length === 0) {
+        list.innerHTML = '<p class="muted">Общий пул пока пуст.</p>';
+        return;
+      }
+
+      list.innerHTML = state.games.map(g => {
+        const isMine = g.author_id === currentUser.id;
+        return `
+          <div class="item-row">
+            <div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <strong class="${hideForeign && !isMine ? 'blurred' : ''}">${escapeHtml(g.title)}</strong>
+                <span class="muted">от ${escapeHtml(playerMap[g.author_id] || 'Неизвестно')}${isMine ? ' (вы)' : ''}</span>
+              </div>
+              <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+                ${renderGameBadges(g)}
+              </div>
+            </div>
+            ${isMine ? '<span class="badge badge-lvl">Ваша игра</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDraw() {
+      const hasResults = state.assignments.length > 0;
+      const isHost = Boolean(currentUser.is_host);
+
+      document.getElementById('partialWrap').style.display = isHost ? 'inline-flex' : 'none';
+      document.getElementById('runDrawBtn').style.display = isHost ? 'inline-block' : 'none';
+      document.getElementById('revealAllBtn').style.display = isHost && hasResults ? 'inline-block' : 'none';
+      document.getElementById('resetDrawBtn').style.display = isHost && hasResults ? 'inline-block' : 'none';
+      document.getElementById('copyResultsBtn').style.display = hasResults ? 'inline-block' : 'none';
+
+      const roleNote = document.getElementById('drawRoleNote');
+      if (!isHost && !hasResults) {
+        roleNote.style.display = 'block';
+        const host = state.players.find(p => p.is_host);
+        roleNote.textContent = `Ожидание старта жеребьёвки. Запустить её может организатор комнаты${host ? ` (${host.name})` : ''}.`;
+      } else {
+        roleNote.style.display = 'none';
+      }
+
+      const grid = document.getElementById('resultsGrid');
+      if (!hasResults) {
+        grid.innerHTML = '<p class="muted">Жеребьёвка ещё не проводилась.</p>';
+        return;
+      }
+
+      const gameMap = Object.fromEntries(state.games.map(g => [g.id, g]));
+      const playerMap = Object.fromEntries(state.players.map(p => [p.id, p.name]));
+
+      // Своя карточка всегда отображается первой
+      const orderedPlayers = [
+        ...state.players.filter(p => p.id === currentUser.id),
+        ...state.players.filter(p => p.id !== currentUser.id)
+      ];
+
+      grid.innerHTML = orderedPlayers.map(p => {
+        const isMe = p.id === currentUser.id;
+        const canSpin = isMe || isHost;
+        const items = state.assignments.filter(a => a.player_id === p.id);
+        const totalLevel = items.reduce((sum, a) => sum + a.assigned_level, 0);
+        const isRevealed = items.length > 0 && items.every(a => a.revealed);
+
+        if (!isRevealed) {
+          return `
+            <div class="result-card ${isMe ? 'mine' : ''}">
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                <strong>👤 ${escapeHtml(p.name)}${isMe ? ' (вы)' : ''}</strong>
+                <span class="badge ${p.platinum_ready ? 'badge-plat' : 'badge-norm'}">
+                  ${p.platinum_ready ? '🏆 Платина: Да' : '🎮 Платина: Нет'}
+                </span>
+              </div>
+              <div class="mystery-box">
+                <div id="ticker-${p.id}" class="roulette-ticker">❓ Скрытый набор (${totalLevel} ур.)</div>
+                ${canSpin
+                  ? `<button id="spin-btn-${p.id}" class="btn-primary" onclick="spinAndReveal('${p.id}')">🎰 Крутить рулетку</button>`
+                  : `<span class="muted">Ждём, пока игрок откроет карточку</span>`
+                }
+              </div>
+            </div>
+          `;
+        }
+
+        const gamesHtml = items.map(a => {
+          const g = gameMap[a.game_id];
+          const authorName = g ? (playerMap[g.author_id] || '') : '';
+          const isPlat = a.assigned_mode === 'platinum';
+          return `
+            <div class="assigned-item">
+              <div style="font-weight: 700;">${escapeHtml(g ? g.title : 'Игра удалена')}</div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; flex-wrap: wrap; gap: 4px;">
+                <span class="badge ${isPlat ? 'badge-plat' : 'badge-norm'}">
+                  ${isPlat ? '🏆 На платину' : '🎮 Обычное прохождение'}
+                </span>
+                <span class="badge badge-lvl">${a.assigned_level} ур.</span>
+              </div>
+              <div class="muted" style="margin-top: 4px; font-size: 0.78rem;">Предложил: ${escapeHtml(authorName)}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="result-card revealed ${isMe ? 'mine' : ''}">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <strong>👤 ${escapeHtml(p.name)}${isMe ? ' (вы)' : ''}</strong>
+                <span class="badge badge-lvl">Итого: ${totalLevel} / 3 ур.</span>
+              </div>
+              ${gamesHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Старт
+    currentRoom = getRoomFromUrl();
+    initSupabase();
+  </script>
+</body>
+</html>
