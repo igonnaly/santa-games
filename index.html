@@ -320,7 +320,7 @@
 
     .game-form-grid {
       display: grid;
-      grid-template-columns: 1.5fr 1.2fr;
+      grid-template-columns: 1.6fr 1.1fr;
       gap: 12px;
     }
 
@@ -335,6 +335,90 @@
     @media (max-width: 700px) {
       .game-form-grid, .game-form-hours { grid-template-columns: 1fr; }
     }
+
+    /* ===== ПОИСК HLTB ===== */
+    .search-wrap { position: relative; }
+
+    .search-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .search-input-row input { flex: 1; min-width: 0; }
+
+    .hltb-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #1b1f2b;
+      border: 1px solid var(--primary);
+      border-radius: 11px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      max-height: 320px;
+      overflow-y: auto;
+      z-index: 60;
+      display: none;
+    }
+
+    .hltb-dropdown.open { display: block; }
+
+    .hltb-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+
+    .hltb-item:last-child { border-bottom: none; }
+    .hltb-item:hover { background: rgba(108, 92, 231, 0.18); }
+
+    .hltb-cover {
+      width: 36px;
+      height: 48px;
+      object-fit: cover;
+      border-radius: 5px;
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+
+    .hltb-placeholder {
+      width: 36px;
+      height: 48px;
+      border-radius: 5px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      flex-shrink: 0;
+    }
+
+    .hltb-hint {
+      margin-top: 10px;
+      font-size: 0.84rem;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(0, 206, 201, 0.08);
+      border: 1px solid rgba(0, 206, 201, 0.35);
+      color: #c2f8f6;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hltb-hint.warn {
+      background: rgba(254, 202, 87, 0.08);
+      border-color: rgba(254, 202, 87, 0.35);
+      color: #fde49c;
+    }
+
+    .hltb-hint a { color: var(--accent); text-decoration: underline; }
 
     .blurred {
       filter: blur(7px);
@@ -465,16 +549,16 @@
           <span id="authStatusDot" class="status-dot"></span>
           <span>Комната:</span>
           <input id="authRoomInput" type="text" style="width: 105px; padding: 3px 8px; font-weight: 700; text-transform: uppercase;" maxlength="16" />
-          <button class="btn-sm" onclick="changeRoomFromAuth()">Сменить</button>
-          <button class="btn-sm" onclick="openConfigModal()" title="Настройки Supabase">⚙️</button>
+          <button type="button" class="btn-sm" onclick="changeRoomFromAuth()">Сменить</button>
+          <button type="button" class="btn-sm" onclick="openConfigModal()" title="Настройки Supabase">⚙️</button>
         </div>
       </div>
 
       <div id="authAlert" class="alert alert-error" style="display: none;"></div>
 
       <div class="auth-tabs">
-        <button id="tabLoginBtn" class="auth-tab active" onclick="setAuthMode('login')">Войти</button>
-        <button id="tabRegisterBtn" class="auth-tab" onclick="setAuthMode('register')">Регистрация</button>
+        <button type="button" id="tabLoginBtn" class="auth-tab active" onclick="setAuthMode('login')">Войти</button>
+        <button type="button" id="tabRegisterBtn" class="auth-tab" onclick="setAuthMode('register')">Регистрация</button>
       </div>
 
       <form id="authForm" onsubmit="handleAuthSubmit(event)">
@@ -517,25 +601,25 @@
 
         <div class="user-bar">
           <span id="currentUserBadge" class="badge badge-norm"></span>
-          <button class="btn-sm btn-accent" onclick="copyInviteLink()">🔗 Ссылка друзьям</button>
-          <button class="btn-sm" onclick="logout()">Выйти</button>
-          <button class="btn-sm" onclick="openConfigModal()" title="Настройки Supabase">⚙️</button>
+          <button type="button" class="btn-sm btn-accent" onclick="copyInviteLink()">🔗 Ссылка друзьям</button>
+          <button type="button" class="btn-sm" onclick="logout()">Выйти</button>
+          <button type="button" class="btn-sm" onclick="openConfigModal()" title="Настройки Supabase">⚙️</button>
         </div>
       </div>
     </header>
 
     <nav class="nav-bar">
       <div class="nav-inner">
-        <button class="nav-btn active" data-view="profile" onclick="switchView('profile')">
+        <button type="button" class="nav-btn active" data-view="profile" onclick="switchView('profile')">
           👤 Профиль и участники <span id="navPlayersCount" class="nav-count">0</span>
         </button>
-        <button class="nav-btn" data-view="my-games" onclick="switchView('my-games')">
+        <button type="button" class="nav-btn" data-view="my-games" onclick="switchView('my-games')">
           🕹️ Мои игры <span id="navMyGamesCount" class="nav-count">0</span>
         </button>
-        <button class="nav-btn" data-view="pool" onclick="switchView('pool')">
+        <button type="button" class="nav-btn" data-view="pool" onclick="switchView('pool')">
           📚 Общий пул <span id="navAllGamesCount" class="nav-count">0</span>
         </button>
-        <button class="nav-btn" data-view="draw" onclick="switchView('draw')">
+        <button type="button" class="nav-btn" data-view="draw" onclick="switchView('draw')">
           🎰 Жеребьёвка <span id="navDrawBadge" class="nav-count">—</span>
         </button>
       </div>
@@ -552,7 +636,6 @@
               <div class="card-title">Мой профиль</div>
               <p class="muted">Управлять статусом готовности к платине можешь только ты сам.</p>
             </div>
-            <div id="hostActionsWrap" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
           </div>
 
           <div class="item-row" id="myProfileBox"></div>
@@ -562,8 +645,8 @@
           <div class="card-header">
             <div class="card-title">👥 Участники комнаты (<span id="playersCount">0</span>)</div>
             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-              <button id="claimHostBtn" class="btn-sm btn-gold" style="display: none;" onclick="claimHost()">👑 Стать организатором</button>
-              <button id="demoBtn" class="btn-sm" style="display: none;" onclick="seedDemoData()">+ Добавить демо-игроков</button>
+              <button type="button" id="claimHostBtn" class="btn-sm btn-gold" style="display: none;" onclick="claimHost()">👑 Стать организатором</button>
+              <button type="button" id="demoBtn" class="btn-sm" style="display: none;" onclick="seedDemoData()">+ Добавить демо-игроков</button>
             </div>
           </div>
           <div id="playersList" class="list"></div>
@@ -576,15 +659,31 @@
           <div class="card-header">
             <div>
               <div class="card-title">➕ Предложить игру от своего имени</div>
-              <p class="muted">Меньше 50ч = 1 ур. • 50–100ч = 2 ур. • Более 100ч = 3 ур. Свои игры тебе не выпадут.</p>
+              <p class="muted">Введи название на английском — время подтянется с HowLongToBeat автоматически. Меньше 50ч = 1 ур. • 50–100ч = 2 ур. • Более 100ч = 3 ур.</p>
             </div>
           </div>
 
           <form onsubmit="addGame(event)">
             <div class="game-form-grid">
-              <div class="field" style="margin-bottom: 0;">
-                <label for="gameTitleInput">Название игры</label>
-                <input id="gameTitleInput" type="text" placeholder="Например, Hollow Knight" required />
+              <div class="field search-wrap" id="hltbSearchWrap" style="margin-bottom: 0;">
+                <label for="gameTitleInput">Название игры (поиск HowLongToBeat)</label>
+                <div class="search-input-row">
+                  <input
+                    id="gameTitleInput"
+                    type="text"
+                    placeholder="Например, Hollow Knight или Elden Ring"
+                    autocomplete="off"
+                    oninput="onGameTitleInput()"
+                    required
+                  />
+                  <button type="button" id="hltbSearchBtn" class="btn-accent" onclick="searchHltbNow()" title="Найти время на HowLongToBeat">
+                    🔍 Найти
+                  </button>
+                  <button type="button" onclick="openHltbSite()" title="Открыть поиск напрямую на howlongtobeat.com">
+                    HLTB ↗
+                  </button>
+                </div>
+                <div id="hltbDropdown" class="hltb-dropdown"></div>
               </div>
 
               <div class="field" style="margin-bottom: 0;">
@@ -596,6 +695,8 @@
                 </select>
               </div>
             </div>
+
+            <div id="hltbHint" class="hltb-hint" style="display: none;"></div>
 
             <div class="game-form-hours">
               <div class="field" style="margin-bottom: 0;">
@@ -654,10 +755,10 @@
                 <input id="allowPartialInput" type="checkbox" />
                 Разрешить неполный добор (меньше 3 ур.)
               </label>
-              <button id="runDrawBtn" class="btn-primary" style="display: none;" onclick="runGlobalDraw()">🎲 Запустить жеребьёвку</button>
-              <button id="revealAllBtn" class="btn-gold" style="display: none;" onclick="revealAll()">👀 Открыть все</button>
-              <button id="copyResultsBtn" class="btn-accent" style="display: none;" onclick="copyResultsText()">📋 Итоги для чата</button>
-              <button id="resetDrawBtn" class="btn-danger" style="display: none;" onclick="resetDraw()">Сбросить</button>
+              <button type="button" id="runDrawBtn" class="btn-primary" style="display: none;" onclick="runGlobalDraw()">🎲 Запустить жеребьёвку</button>
+              <button type="button" id="revealAllBtn" class="btn-gold" style="display: none;" onclick="revealAll()">👀 Открыть все</button>
+              <button type="button" id="copyResultsBtn" class="btn-accent" style="display: none;" onclick="copyResultsText()">📋 Итоги для чата</button>
+              <button type="button" id="resetDrawBtn" class="btn-danger" style="display: none;" onclick="resetDraw()">Сбросить</button>
             </div>
           </div>
 
@@ -677,8 +778,8 @@
       <input id="cfgUrlInput" type="text" placeholder="https://xxxx.supabase.co" />
       <input id="cfgKeyInput" type="text" placeholder="sb_publishable_... или eyJhbGci..." />
       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
-        <button onclick="closeConfigModal()">Отмена</button>
-        <button class="btn-primary" onclick="saveConfig()">Сохранить и подключить</button>
+        <button type="button" onclick="closeConfigModal()">Отмена</button>
+        <button type="button" class="btn-primary" onclick="saveConfig()">Сохранить и подключить</button>
       </div>
     </div>
   </div>
@@ -699,6 +800,8 @@
     let authMode = 'login';
     let currentUser = null;
     let activeView = 'profile';
+    let hltbDebounceTimer = null;
+    let lastHltbResults = [];
     let state = {
       players: [],
       games: [],
@@ -727,7 +830,6 @@
         const buf = await window.crypto.subtle.digest('SHA-256', data);
         return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
       }
-      // Запасной вариант для локального открытия без HTTPS
       let hash = 2166136261;
       for (let i = 0; i < input.length; i++) {
         hash ^= input.charCodeAt(i);
@@ -920,6 +1022,194 @@
     }
 
     // =========================================================================
+    // ПОИСК ИГР НА HOWLONGTOBEAT ЧЕРЕЗ SUPABASE EDGE FUNCTION
+    // =========================================================================
+    function openHltbSite() {
+      const q = document.getElementById('gameTitleInput').value.trim();
+      const url = q
+        ? 'https://howlongtobeat.com/?q=' + encodeURIComponent(q)
+        : 'https://howlongtobeat.com/';
+      window.open(url, '_blank', 'noopener');
+    }
+
+    function onGameTitleInput() {
+      clearTimeout(hltbDebounceTimer);
+      const q = document.getElementById('gameTitleInput').value.trim();
+      if (q.length < 3) {
+        closeHltbDropdown();
+        return;
+      }
+      hltbDebounceTimer = setTimeout(() => {
+        searchHltb(q, true);
+      }, 550);
+    }
+
+    function searchHltbNow() {
+      clearTimeout(hltbDebounceTimer);
+      const q = document.getElementById('gameTitleInput').value.trim();
+      if (q.length < 2) {
+        showToast('Введи хотя бы 2 символа для поиска');
+        return;
+      }
+      searchHltb(q, false);
+    }
+
+    async function searchHltb(query, silent) {
+      if (!sb) return;
+      const btn = document.getElementById('hltbSearchBtn');
+      const dropdown = document.getElementById('hltbDropdown');
+      btn.disabled = true;
+      btn.textContent = '⏳...';
+
+      if (!silent) {
+        dropdown.innerHTML = '<div style="padding: 12px;" class="muted">Поиск в базе HowLongToBeat...</div>';
+        dropdown.classList.add('open');
+      }
+
+      try {
+        const { data, error } = await sb.functions.invoke('hltb-search', {
+          body: { query }
+        });
+
+        if (error) {
+          throw new Error(error.message || 'Edge Function hltb-search не отвечает');
+        }
+        if (data?.error) {
+          throw new Error(data.error);
+        }
+
+        const results = Array.isArray(data?.results) ? data.results : [];
+        lastHltbResults = results;
+        renderHltbDropdown(results, query);
+      } catch (err) {
+        closeHltbDropdown();
+        if (!silent) {
+          const hltbUrl = 'https://howlongtobeat.com/?q=' + encodeURIComponent(query);
+          const hint = document.getElementById('hltbHint');
+          hint.className = 'hltb-hint warn';
+          hint.style.display = 'flex';
+          hint.innerHTML = `<span>⚠️ ${escapeHtml(err.message)}</span> <a href="${hltbUrl}" target="_blank" rel="noopener">Открыть поиск на HLTB ↗</a>`;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Найти';
+      }
+    }
+
+    function renderHltbDropdown(results, query) {
+      const dropdown = document.getElementById('hltbDropdown');
+      const hltbUrl = 'https://howlongtobeat.com/?q=' + encodeURIComponent(query);
+
+      if (results.length === 0) {
+        dropdown.innerHTML = `
+          <div style="padding: 12px;" class="muted">
+            Ничего не найдено на HLTB. Попробуй английское название или
+            <a href="${hltbUrl}" target="_blank" rel="noopener" style="color: var(--accent);">проверь на сайте HLTB ↗</a>.
+          </div>
+        `;
+        dropdown.classList.add('open');
+        return;
+      }
+
+      dropdown.innerHTML = results.map((item, idx) => {
+        const coverHtml = item.cover
+          ? `<img class="hltb-cover" src="${escapeHtml(item.cover)}" alt="" />`
+          : `<div class="hltb-placeholder">🎮</div>`;
+
+        let timeBadges = '';
+        if (item.main_hours) {
+          timeBadges += `<span class="badge badge-norm">Сюжет: ${item.main_hours}ч (${calcLevel(item.main_hours)} ур.)</span> `;
+        }
+        if (item.plus_hours) {
+          timeBadges += `<span class="badge badge-forbid">Сюжет+Допы: ${item.plus_hours}ч</span> `;
+        }
+        if (item.plat_hours) {
+          timeBadges += `<span class="badge badge-plat">Платина: ${item.plat_hours}ч (${calcLevel(item.plat_hours)} ур.)</span>`;
+        }
+        if (!timeBadges) {
+          timeBadges = `<span class="muted" style="font-size: 0.78rem;">На HLTB пока нет данных по часам</span>`;
+        }
+
+        return `
+          <div class="hltb-item" onclick="selectHltbGame(${idx})">
+            ${coverHtml}
+            <div style="min-width: 0; flex: 1;">
+              <div style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                ${escapeHtml(item.name)} ${item.year ? `<span class="muted">(${item.year})</span>` : ''}
+              </div>
+              <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px;">
+                ${timeBadges}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      dropdown.classList.add('open');
+    }
+
+    function applyPlusHours(hours) {
+      document.getElementById('baseHoursInput').value = hours;
+      updateLevelPreview();
+      showToast(`Подставлено время «Сюжет + Допы»: ${hours}ч`);
+    }
+
+    function selectHltbGame(idx) {
+      const item = lastHltbResults[idx];
+      if (!item) return;
+
+      document.getElementById('gameTitleInput').value = item.name;
+      closeHltbDropdown();
+
+      const rule = document.getElementById('gamePlatRuleSelect').value;
+      const baseInput = document.getElementById('baseHoursInput');
+      const platInput = document.getElementById('platHoursInput');
+      const hint = document.getElementById('hltbHint');
+      const pageUrl = item.url || ('https://howlongtobeat.com/?q=' + encodeURIComponent(item.name));
+
+      const chosenNormal = item.main_hours || item.plus_hours || null;
+      if (chosenNormal) baseInput.value = chosenNormal;
+      if (rule !== 'forbidden' && item.plat_hours) platInput.value = item.plat_hours;
+      updateLevelPreview();
+
+      const needPlat = rule !== 'forbidden';
+      const hasAll = Boolean(chosenNormal) && (!needPlat || Boolean(item.plat_hours));
+
+      const plusBtn = item.plus_hours && item.plus_hours !== chosenNormal
+        ? `<button type="button" class="btn-sm" onclick="applyPlusHours(${item.plus_hours})">Взять Сюжет+Допы (${item.plus_hours}ч)</button>`
+        : '';
+
+      hint.style.display = 'flex';
+      if (hasAll) {
+        hint.className = 'hltb-hint';
+        hint.innerHTML = `
+          <span>✅ Подтянуто с <a href="${pageUrl}" target="_blank" rel="noopener">HowLongToBeat ↗</a> для <strong>${escapeHtml(item.name)}</strong></span>
+          ${plusBtn}
+        `;
+      } else {
+        hint.className = 'hltb-hint warn';
+        const missing = [];
+        if (!chosenNormal) missing.push('обычного прохождения');
+        if (needPlat && !item.plat_hours) missing.push('платины');
+        hint.innerHTML = `
+          <span>⚠️ На HLTB нет данных для ${missing.join(' и ')} — укажи вручную. <a href="${pageUrl}" target="_blank" rel="noopener">Открыть игру на HLTB ↗</a></span>
+          ${plusBtn}
+        `;
+      }
+    }
+
+    function closeHltbDropdown() {
+      document.getElementById('hltbDropdown').classList.remove('open');
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.getElementById('hltbSearchWrap');
+      if (wrap && !wrap.contains(e.target)) {
+        closeHltbDropdown();
+      }
+    });
+
+    // =========================================================================
     // АВТОРИЗАЦИЯ И РЕГИСТРАЦИЯ
     // =========================================================================
     function setAuthMode(mode) {
@@ -985,12 +1275,10 @@
         return;
       }
 
-      // Вход
       if (!existing) {
         return showAuthAlert('Аккаунт с таким именем не найден в этой комнате. Зарегистрируйся во вкладке «Регистрация».');
       }
 
-      // Если игрок был создан до обновления (без пароля) — привязываем новый пароль при первом входе
       if (!existing.password_hash) {
         const { data, error } = await sb
           .from('players')
@@ -1135,7 +1423,7 @@
 
       const { error } = await sb.from('games').insert({
         room_code: currentRoom,
-        author_id: currentUser.id, // Всегда привязывается строго к текущему аккаунту
+        author_id: currentUser.id,
         title,
         platinum_rule: rule,
         base_hours: baseHours,
@@ -1149,6 +1437,8 @@
       document.getElementById('gameTitleInput').value = '';
       document.getElementById('baseHoursInput').value = '';
       if (rule !== 'forbidden') document.getElementById('platHoursInput').value = '';
+      document.getElementById('hltbHint').style.display = 'none';
+      closeHltbDropdown();
       updateLevelPreview();
       showToast(`Игра «${title}» добавлена!`);
     }
@@ -1503,10 +1793,10 @@
           <span class="badge badge-lvl">Предложено игр: ${myCount}</span>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <button class="btn-sm ${currentUser.platinum_ready ? 'btn-gold' : ''}" onclick="toggleMyPlatinum()">
+          <button type="button" class="btn-sm ${currentUser.platinum_ready ? 'btn-gold' : ''}" onclick="toggleMyPlatinum()">
             ${currentUser.platinum_ready ? '🏆 Готов на платину (нажми, чтобы выкл.)' : '🎮 Без платины (нажми, чтобы вкл.)'}
           </button>
-          <button class="btn-sm btn-primary" onclick="switchView('my-games')">+ Добавить игру</button>
+          <button type="button" class="btn-sm btn-primary" onclick="switchView('my-games')">+ Добавить игру</button>
         </div>
       `;
 
@@ -1529,7 +1819,7 @@
               </span>
               <span class="badge badge-lvl">Игр: ${count}</span>
             </div>
-            ${currentUser.is_host && !isMe ? `<button class="btn-sm" onclick="transferHost('${p.id}')">Передать хоста</button>` : ''}
+            ${currentUser.is_host && !isMe ? `<button type="button" class="btn-sm" onclick="transferHost('${p.id}')">Передать хоста</button>` : ''}
           </div>
         `;
       }).join('');
@@ -1552,7 +1842,7 @@
               ${renderGameBadges(g)}
             </div>
           </div>
-          <button class="btn-sm btn-danger" onclick="deleteMyGame('${g.id}')">Удалить</button>
+          <button type="button" class="btn-sm btn-danger" onclick="deleteMyGame('${g.id}')">Удалить</button>
         </div>
       `).join('');
     }
@@ -1626,7 +1916,6 @@
       const gameMap = Object.fromEntries(state.games.map(g => [g.id, g]));
       const playerMap = Object.fromEntries(state.players.map(p => [p.id, p.name]));
 
-      // Своя карточка всегда отображается первой
       const orderedPlayers = [
         ...state.players.filter(p => p.id === currentUser.id),
         ...state.players.filter(p => p.id !== currentUser.id)
@@ -1651,7 +1940,7 @@
               <div class="mystery-box">
                 <div id="ticker-${p.id}" class="roulette-ticker">❓ Скрытый набор (${totalLevel} ур.)</div>
                 ${canSpin
-                  ? `<button id="spin-btn-${p.id}" class="btn-primary" onclick="spinAndReveal('${p.id}')">🎰 Крутить рулетку</button>`
+                  ? `<button type="button" id="spin-btn-${p.id}" class="btn-primary" onclick="spinAndReveal('${p.id}')">🎰 Крутить рулетку</button>`
                   : `<span class="muted">Ждём, пока игрок откроет карточку</span>`
                 }
               </div>
