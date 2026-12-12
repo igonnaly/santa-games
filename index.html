@@ -17,6 +17,7 @@
       --primary-hover: #7d6ff0;
       --accent: #00cec9;
       --gold: #feca57;
+      --pink: #ff9ff3;
       --danger: #ff6b6b;
       --success: #1dd1a1;
       --radius: 14px;
@@ -67,6 +68,7 @@
     .btn-danger:hover:not(:disabled) { background: rgba(255, 107, 107, 0.22); }
 
     .btn-sm { padding: 6px 11px; font-size: 0.83rem; }
+    .btn-xs { padding: 3px 8px; font-size: 0.76rem; border-radius: 7px; }
 
     .muted { color: var(--muted); font-size: 0.88rem; }
 
@@ -315,8 +317,19 @@
     .badge-plat { background: rgba(254, 202, 87, 0.14); color: var(--gold); border-color: rgba(254, 202, 87, 0.35); }
     .badge-norm { background: rgba(148, 157, 181, 0.14); color: var(--muted); border-color: rgba(148, 157, 181, 0.3); }
     .badge-forbid { background: rgba(0, 206, 201, 0.14); color: var(--accent); border-color: rgba(0, 206, 201, 0.35); }
+    .badge-custom { background: rgba(255, 159, 243, 0.14); color: var(--pink); border-color: rgba(255, 159, 243, 0.38); }
     .badge-lvl { background: rgba(108, 92, 231, 0.22); color: #c4bcff; border-color: rgba(108, 92, 231, 0.45); }
     .badge-host { background: rgba(29, 209, 161, 0.15); color: var(--success); border-color: rgba(29, 209, 161, 0.4); }
+
+    .custom-goal-box {
+      margin-top: 6px;
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: rgba(255, 159, 243, 0.07);
+      border-left: 3px solid var(--pink);
+      font-size: 0.84rem;
+      color: #f6d5f2;
+    }
 
     .game-form-grid {
       display: grid;
@@ -492,6 +505,13 @@
       border-radius: 9px;
       padding: 10px 12px;
       margin-top: 8px;
+    }
+
+    .assigned-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
     }
 
     .modal-backdrop {
@@ -687,20 +707,34 @@
               </div>
 
               <div class="field" style="margin-bottom: 0;">
-                <label for="gamePlatRuleSelect">Условие по платине</label>
+                <label for="gamePlatRuleSelect">Вариант прохождения</label>
                 <select id="gamePlatRuleSelect" onchange="togglePlatHoursInput()">
                   <option value="optional">🏆 По возможности платина</option>
                   <option value="required">🔥 Принципиально платина</option>
                   <option value="forbidden">🚫 Без платины (только сюжет)</option>
+                  <option value="custom">✍️ Свой вариант (своя задача)</option>
                 </select>
               </div>
+            </div>
+
+            <div id="customGoalWrap" class="field" style="display: none; margin-top: 12px; margin-bottom: 0;">
+              <label for="customGoalInput">Задача для прохождения (коротко)</label>
+              <input
+                id="customGoalInput"
+                type="text"
+                maxlength="200"
+                placeholder="Например: пройти сюжет на высокой сложности / открыть секретную концовку"
+              />
             </div>
 
             <div id="hltbHint" class="hltb-hint" style="display: none;"></div>
 
             <div class="game-form-hours">
               <div class="field" style="margin-bottom: 0;">
-                <label for="baseHoursInput">Обычное прохождение (часы) <span id="baseLvlPreview" class="badge badge-lvl" style="margin-left: 6px; display: none;"></span></label>
+                <label for="baseHoursInput">
+                  <span id="baseHoursLabelText">Обычное прохождение (часы)</span>
+                  <span id="baseLvlPreview" class="badge badge-lvl" style="margin-left: 6px; display: none;"></span>
+                </label>
                 <input id="baseHoursInput" type="number" min="1" max="2000" placeholder="Например, 30" oninput="updateLevelPreview()" required />
               </div>
 
@@ -747,7 +781,7 @@
           <div class="card-header">
             <div>
               <div class="card-title">🎰 Жеребьёвка (квота: 3 уровня на игрока)</div>
-              <p class="muted">Алгоритм перетасовывает всех одновременно: уникальные игры, не свои варианты, приоритет платины.</p>
+              <p class="muted">Алгоритм перетасовывает всех одновременно: уникальные игры, не свои варианты, приоритет платины. Хост может перекрутить отдельный лот у любого участника.</p>
             </div>
 
             <div id="drawHostControls" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
@@ -790,8 +824,8 @@
     // =========================================================================
     // ВСТАВЬ СВОИ КЛЮЧИ SUPABASE СЮДА ПЕРЕД СОХРАНЕНИЕМ НА GITHUB PAGES
     // =========================================================================
-    const DEFAULT_SUPABASE_URL = 'https://ljulelwkvomhqofnmayk.supabase.co';
-    const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_Gpk4xUrImYJFmwShuh4VrQ_pO_VOMIf';
+    const DEFAULT_SUPABASE_URL = 'YOUR_SUPABASE_URL';
+    const DEFAULT_SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
     // =========================================================================
 
     let sb = null;
@@ -842,7 +876,7 @@
       const el = document.getElementById('toast');
       el.textContent = msg;
       el.classList.add('show');
-      setTimeout(() => el.classList.remove('show'), 2600);
+      setTimeout(() => el.classList.remove('show'), 2800);
     }
 
     function setStatus(online, text) {
@@ -1167,12 +1201,12 @@
       const hint = document.getElementById('hltbHint');
       const pageUrl = item.url || ('https://howlongtobeat.com/?q=' + encodeURIComponent(item.name));
 
+      const needPlat = rule !== 'forbidden' && rule !== 'custom';
       const chosenNormal = item.main_hours || item.plus_hours || null;
       if (chosenNormal) baseInput.value = chosenNormal;
-      if (rule !== 'forbidden' && item.plat_hours) platInput.value = item.plat_hours;
+      if (needPlat && item.plat_hours) platInput.value = item.plat_hours;
       updateLevelPreview();
 
-      const needPlat = rule !== 'forbidden';
       const hasAll = Boolean(chosenNormal) && (!needPlat || Boolean(item.plat_hours));
 
       const plusBtn = item.plus_hours && item.plus_hours !== chosenNormal
@@ -1372,7 +1406,22 @@
     function togglePlatHoursInput() {
       const rule = document.getElementById('gamePlatRuleSelect').value;
       const platInput = document.getElementById('platHoursInput');
-      if (rule === 'forbidden') {
+      const customWrap = document.getElementById('customGoalWrap');
+      const customInput = document.getElementById('customGoalInput');
+      const baseLabel = document.getElementById('baseHoursLabelText');
+
+      if (rule === 'custom') {
+        customWrap.style.display = 'block';
+        customInput.required = true;
+        baseLabel.textContent = 'Время на задачу (часы)';
+      } else {
+        customWrap.style.display = 'none';
+        customInput.required = false;
+        customInput.value = '';
+        baseLabel.textContent = 'Обычное прохождение (часы)';
+      }
+
+      if (rule === 'forbidden' || rule === 'custom') {
         platInput.disabled = true;
         platInput.required = false;
         platInput.value = '';
@@ -1382,6 +1431,7 @@
         platInput.required = true;
         platInput.placeholder = 'Например, 95';
       }
+
       updateLevelPreview();
     }
 
@@ -1400,7 +1450,7 @@
         baseBadge.style.display = 'none';
       }
 
-      if (rule !== 'forbidden' && platVal) {
+      if (rule !== 'forbidden' && rule !== 'custom' && platVal) {
         platBadge.style.display = 'inline-flex';
         platBadge.textContent = `${calcLevel(platVal)} ур.`;
       } else {
@@ -1414,18 +1464,26 @@
 
       const title = document.getElementById('gameTitleInput').value.trim();
       const rule = document.getElementById('gamePlatRuleSelect').value;
+      const customGoal = rule === 'custom'
+        ? document.getElementById('customGoalInput').value.trim()
+        : null;
       const baseHours = Number(document.getElementById('baseHoursInput').value);
-      const platHours = rule === 'forbidden'
+      const platHours = (rule === 'forbidden' || rule === 'custom')
         ? baseHours
         : Number(document.getElementById('platHoursInput').value);
 
       if (!title || !baseHours) return;
+      if (rule === 'custom' && !customGoal) {
+        showToast('Опиши задачу для прохождения');
+        return;
+      }
 
       const { error } = await sb.from('games').insert({
         room_code: currentRoom,
         author_id: currentUser.id,
         title,
         platinum_rule: rule,
+        custom_goal: customGoal,
         base_hours: baseHours,
         plat_hours: platHours,
         base_level: calcLevel(baseHours),
@@ -1436,7 +1494,10 @@
 
       document.getElementById('gameTitleInput').value = '';
       document.getElementById('baseHoursInput').value = '';
-      if (rule !== 'forbidden') document.getElementById('platHoursInput').value = '';
+      document.getElementById('customGoalInput').value = '';
+      if (rule !== 'forbidden' && rule !== 'custom') {
+        document.getElementById('platHoursInput').value = '';
+      }
       document.getElementById('hltbHint').style.display = 'none';
       closeHltbDropdown();
       updateLevelPreview();
@@ -1468,14 +1529,14 @@
 
       const [p1, p2, p3] = inserted;
       const demoGames = [
-        { author_id: currentUser.id, title: 'Hades', platinum_rule: 'optional', base_hours: 25, plat_hours: 95 },
-        { author_id: currentUser.id, title: 'Stray', platinum_rule: 'required', base_hours: 6, plat_hours: 12 },
-        { author_id: p1.id, title: 'Sekiro: Shadows Die Twice', platinum_rule: 'optional', base_hours: 35, plat_hours: 75 },
-        { author_id: p1.id, title: 'Witcher 3: Wild Hunt', platinum_rule: 'forbidden', base_hours: 65, plat_hours: 150 },
-        { author_id: p2.id, title: 'Hollow Knight', platinum_rule: 'optional', base_hours: 30, plat_hours: 110 },
-        { author_id: p2.id, title: 'Katana ZERO', platinum_rule: 'forbidden', base_hours: 5, plat_hours: 15 },
-        { author_id: p3.id, title: 'Elden Ring', platinum_rule: 'optional', base_hours: 60, plat_hours: 120 },
-        { author_id: p3.id, title: 'Resident Evil 4 Remake', platinum_rule: 'required', base_hours: 18, plat_hours: 55 }
+        { author_id: currentUser.id, title: 'Hades', platinum_rule: 'optional', custom_goal: null, base_hours: 25, plat_hours: 95 },
+        { author_id: currentUser.id, title: 'Stray', platinum_rule: 'required', custom_goal: null, base_hours: 6, plat_hours: 12 },
+        { author_id: p1.id, title: 'Sekiro: Shadows Die Twice', platinum_rule: 'custom', custom_goal: 'Пройти на концовку «Возвращение»', base_hours: 40, plat_hours: 40 },
+        { author_id: p1.id, title: 'Witcher 3: Wild Hunt', platinum_rule: 'forbidden', custom_goal: null, base_hours: 65, plat_hours: 150 },
+        { author_id: p2.id, title: 'Hollow Knight', platinum_rule: 'optional', custom_goal: null, base_hours: 30, plat_hours: 110 },
+        { author_id: p2.id, title: 'Katana ZERO', platinum_rule: 'forbidden', custom_goal: null, base_hours: 5, plat_hours: 15 },
+        { author_id: p3.id, title: 'Elden Ring', platinum_rule: 'optional', custom_goal: null, base_hours: 60, plat_hours: 120 },
+        { author_id: p3.id, title: 'Resident Evil 4 Remake', platinum_rule: 'required', custom_goal: null, base_hours: 18, plat_hours: 55 }
       ].map(g => ({
         ...g,
         room_code: currentRoom,
@@ -1488,7 +1549,7 @@
     }
 
     // =========================================================================
-    // АЛГОРИТМ ГЛОБАЛЬНОЙ ЖЕРЕБЬЁВКИ
+    // АЛГОРИТМ ГЛОБАЛЬНОЙ ЖЕРЕБЬЁВКИ И РЕРОЛЛА ОТДЕЛЬНОГО ЛОТА
     // =========================================================================
     function buildOptions(player, game) {
       if (game.author_id === player.id) return [];
@@ -1500,6 +1561,10 @@
 
       if (game.platinum_rule === 'forbidden') {
         return [{ mode: 'normal', level: game.base_level, priority: 1 }];
+      }
+
+      if (game.platinum_rule === 'custom') {
+        return [{ mode: 'custom', level: game.base_level, priority: 1 }];
       }
 
       if (player.platinum_ready) {
@@ -1642,6 +1707,184 @@
       return { assignments: flat, partial: true };
     }
 
+    function findExactCombo(candidates, targetLevel) {
+      const shuffled = shuffle(candidates);
+      let best = null;
+      let steps = 0;
+
+      function dfs(startIdx, remaining, current) {
+        if (++steps > 2000 || best) return;
+        if (remaining === 0) {
+          best = current.slice();
+          return;
+        }
+        for (let i = startIdx; i < shuffled.length; i++) {
+          const item = shuffled[i];
+          const sortedOpts = item.opts.slice().sort((a, b) => a.priority - b.priority);
+          for (const opt of sortedOpts) {
+            if (opt.level <= remaining) {
+              current.push({ game: item.game, mode: opt.mode, level: opt.level });
+              dfs(i + 1, remaining - opt.level, current);
+              current.pop();
+              if (best) return;
+            }
+          }
+        }
+      }
+
+      dfs(0, targetLevel, []);
+      return best;
+    }
+
+    function findRerollReplacement(targetAssignment, allowPartial) {
+      const player = state.players.find(p => p.id === targetAssignment.player_id);
+      if (!player) return { error: 'Участник не найден.' };
+
+      // Исключаем все уже выданные в комнате игры (включая заменяемую)
+      const usedGameIds = new Set(state.assignments.map(a => a.game_id));
+      const otherLevelSum = state.assignments
+        .filter(a => a.player_id === player.id && a.id !== targetAssignment.id)
+        .reduce((sum, a) => sum + a.assigned_level, 0);
+
+      const exactNeed = targetAssignment.assigned_level;
+      const maxBudget = Math.max(exactNeed, 3 - otherLevelSum);
+
+      const candidates = [];
+      for (const g of state.games) {
+        if (usedGameIds.has(g.id)) continue;
+        const opts = buildOptions(player, g);
+        if (opts.length > 0) candidates.push({ game: g, opts });
+      }
+
+      if (candidates.length === 0) {
+        return { error: `В пуле нет свободных чужих игр, подходящих игроку «${player.name}».` };
+      }
+
+      // 1. Одна свободная игра ровно того же уровня (с приоритетом платины)
+      const exactSingle = [];
+      for (const c of candidates) {
+        for (const opt of c.opts) {
+          if (opt.level === exactNeed) {
+            exactSingle.push({ game: c.game, mode: opt.mode, level: opt.level, priority: opt.priority });
+          }
+        }
+      }
+
+      if (exactSingle.length > 0) {
+        const topPriority = Math.min(...exactSingle.map(x => x.priority));
+        const pool = exactSingle.filter(x => x.priority === topPriority);
+        const chosen = pool[Math.floor(Math.random() * pool.length)];
+        return { items: [chosen], partial: false };
+      }
+
+      // 2. Комбинация из 2–3 свободных игр на точно такой же уровень (например 2 -> 1+1, 3 -> 2+1)
+      if (exactNeed >= 2) {
+        const combo = findExactCombo(candidates, exactNeed);
+        if (combo && combo.length > 0) {
+          return { items: combo, partial: false };
+        }
+      }
+
+      // 3. Если включён неполный добор — берём ближайший доступный вариант в пределах лимита 3 ур.
+      if (allowPartial) {
+        const under = [];
+        for (const c of candidates) {
+          for (const opt of c.opts) {
+            if (opt.level <= maxBudget) {
+              under.push({ game: c.game, mode: opt.mode, level: opt.level, priority: opt.priority });
+            }
+          }
+        }
+        if (under.length > 0) {
+          const bestLevel = Math.max(...under.map(x => x.level));
+          const sameLvl = under.filter(x => x.level === bestLevel);
+          const topPriority = Math.min(...sameLvl.map(x => x.priority));
+          const pool = sameLvl.filter(x => x.priority === topPriority);
+          const chosen = pool[Math.floor(Math.random() * pool.length)];
+          return { items: [chosen], partial: chosen.level < exactNeed };
+        }
+      }
+
+      return {
+        error: `Не найдено свободных подходящих игр для реролла на ${exactNeed} ур. у игрока «${player.name}». Добавьте игры в пул или включите «Разрешить неполный добор».`
+      };
+    }
+
+    async function rerollSingleLot(assignmentId) {
+      if (!sb || !currentUser?.is_host) {
+        return showToast('Реролл доступен только организатору');
+      }
+
+      const target = state.assignments.find(a => a.id === assignmentId);
+      if (!target) return;
+
+      const player = state.players.find(p => p.id === target.player_id);
+      const oldGame = state.games.find(g => g.id === target.game_id);
+      const oldTitle = oldGame ? oldGame.title : 'Лот';
+
+      if (!confirm(`Перекрутить лот «${oldTitle}» (${target.assigned_level} ур.) у игрока ${player ? player.name : ''}?`)) {
+        return;
+      }
+
+      const diag = document.getElementById('drawDiagnostics');
+      diag.style.display = 'none';
+
+      const allowPartial = document.getElementById('allowPartialInput').checked;
+      const res = findRerollReplacement(target, allowPartial);
+
+      if (res.error) {
+        diag.className = 'alert alert-error';
+        diag.style.display = 'block';
+        diag.textContent = '⚠️ ' + res.error;
+        showToast('Нет подходящей игры для реролла');
+        return;
+      }
+
+      const btn = document.getElementById(`reroll-btn-${assignmentId}`);
+      const titleEl = document.getElementById(`lot-title-${assignmentId}`);
+      if (btn) btn.disabled = true;
+
+      // Короткая анимация прокрутки прямо на этом лоте
+      const poolTitles = state.games.map(g => g.title);
+      if (titleEl && poolTitles.length > 0) {
+        let ticks = 0;
+        await new Promise(resolve => {
+          const timer = setInterval(() => {
+            titleEl.textContent = '🎲 ' + poolTitles[Math.floor(Math.random() * poolTitles.length)];
+            if (++ticks >= 10) {
+              clearInterval(timer);
+              resolve();
+            }
+          }, 75);
+        });
+      }
+
+      const newRows = res.items.map(item => ({
+        room_code: currentRoom,
+        player_id: target.player_id,
+        game_id: item.game.id,
+        assigned_mode: item.mode,
+        assigned_level: item.level,
+        revealed: target.revealed
+      }));
+
+      // Сначала вставляем новую замену, потом удаляем старый лот (чтобы не потерять слот при ошибке БД)
+      const { error: insertErr } = await sb.from('assignments').insert(newRows);
+      if (insertErr) {
+        if (btn) btn.disabled = false;
+        diag.className = 'alert alert-error';
+        diag.style.display = 'block';
+        diag.textContent = 'Ошибка сохранения реролла: ' + insertErr.message;
+        return;
+      }
+
+      await sb.from('assignments').delete().eq('id', target.id);
+      await loadRoomData();
+
+      const newNames = res.items.map(i => `«${i.game.title}»`).join(' + ');
+      showToast(`Реролл выполнен: ${newNames}`);
+    }
+
     async function runGlobalDraw() {
       if (!sb || !currentUser?.is_host) return showToast('Жеребьёвку может запускать только организатор');
       const diag = document.getElementById('drawDiagnostics');
@@ -1741,7 +1984,12 @@
         } else {
           for (const a of list) {
             const game = state.games.find(g => g.id === a.game_id);
-            const modeStr = a.assigned_mode === 'platinum' ? '🏆 Платина' : '🎮 Обычное прохождение';
+            let modeStr = '🎮 Обычное прохождение';
+            if (a.assigned_mode === 'platinum') {
+              modeStr = '🏆 Платина';
+            } else if (a.assigned_mode === 'custom') {
+              modeStr = `✍️ Своя задача${game?.custom_goal ? `: ${game.custom_goal}` : ''}`;
+            }
             lines.push(`   • ${game ? game.title : 'Игра'} — ${modeStr} (${a.assigned_level} ур.)`);
           }
         }
@@ -1761,10 +2009,18 @@
       if (g.platinum_rule === 'forbidden') {
         return `<span class="badge badge-forbid">🚫 Без платины (${g.base_hours}ч • ${g.base_level} ур.)</span>`;
       }
+      if (g.platinum_rule === 'custom') {
+        return `<span class="badge badge-custom">✍️ Свой вариант (${g.base_hours}ч • ${g.base_level} ур.)</span>`;
+      }
       return `
         <span class="badge badge-norm">Обычн: ${g.base_hours}ч (${g.base_level} ур.)</span>
         <span class="badge badge-plat">Платина: ${g.plat_hours}ч (${g.plat_level} ур.)</span>
       `;
+    }
+
+    function renderCustomGoalBlock(g, shouldBlur) {
+      if (g.platinum_rule !== 'custom' || !g.custom_goal) return '';
+      return `<div class="custom-goal-box ${shouldBlur ? 'blurred' : ''}">🎯 ${escapeHtml(g.custom_goal)}</div>`;
     }
 
     function renderAll() {
@@ -1836,11 +2092,12 @@
 
       list.innerHTML = myGames.map(g => `
         <div class="item-row">
-          <div>
+          <div style="flex: 1; min-width: 220px;">
             <strong>${escapeHtml(g.title)}</strong>
             <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
               ${renderGameBadges(g)}
             </div>
+            ${renderCustomGoalBlock(g, false)}
           </div>
           <button type="button" class="btn-sm btn-danger" onclick="deleteMyGame('${g.id}')">Удалить</button>
         </div>
@@ -1871,16 +2128,18 @@
 
       list.innerHTML = state.games.map(g => {
         const isMine = g.author_id === currentUser.id;
+        const shouldBlur = hideForeign && !isMine;
         return `
           <div class="item-row">
-            <div>
+            <div style="flex: 1; min-width: 220px;">
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                <strong class="${hideForeign && !isMine ? 'blurred' : ''}">${escapeHtml(g.title)}</strong>
+                <strong class="${shouldBlur ? 'blurred' : ''}">${escapeHtml(g.title)}</strong>
                 <span class="muted">от ${escapeHtml(playerMap[g.author_id] || 'Неизвестно')}${isMine ? ' (вы)' : ''}</span>
               </div>
               <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
                 ${renderGameBadges(g)}
               </div>
+              ${renderCustomGoalBlock(g, shouldBlur)}
             </div>
             ${isMine ? '<span class="badge badge-lvl">Ваша игра</span>' : ''}
           </div>
@@ -1952,16 +2211,35 @@
           const g = gameMap[a.game_id];
           const authorName = g ? (playerMap[g.author_id] || '') : '';
           const isPlat = a.assigned_mode === 'platinum';
+          const isCustom = a.assigned_mode === 'custom';
+
+          let modeBadge = '<span class="badge badge-norm">🎮 Обычное прохождение</span>';
+          if (isPlat) {
+            modeBadge = '<span class="badge badge-plat">🏆 На платину</span>';
+          } else if (isCustom) {
+            modeBadge = '<span class="badge badge-custom">✍️ Своя задача</span>';
+          }
+
+          const customGoalHtml = isCustom && g?.custom_goal
+            ? `<div class="custom-goal-box">🎯 ${escapeHtml(g.custom_goal)}</div>`
+            : '';
+
+          const rerollBtnHtml = isHost
+            ? `<button type="button" id="reroll-btn-${a.id}" class="btn-xs btn-gold" onclick="rerollSingleLot('${a.id}')" title="Перекрутить этот лот на другую свободную игру">🔄 Реролл</button>`
+            : '';
+
           return `
             <div class="assigned-item">
-              <div style="font-weight: 700;">${escapeHtml(g ? g.title : 'Игра удалена')}</div>
+              <div class="assigned-top">
+                <div id="lot-title-${a.id}" style="font-weight: 700;">${escapeHtml(g ? g.title : 'Игра удалена')}</div>
+                ${rerollBtnHtml}
+              </div>
               <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; flex-wrap: wrap; gap: 4px;">
-                <span class="badge ${isPlat ? 'badge-plat' : 'badge-norm'}">
-                  ${isPlat ? '🏆 На платину' : '🎮 Обычное прохождение'}
-                </span>
+                ${modeBadge}
                 <span class="badge badge-lvl">${a.assigned_level} ур.</span>
               </div>
-              <div class="muted" style="margin-top: 4px; font-size: 0.78rem;">Предложил: ${escapeHtml(authorName)}</div>
+              ${customGoalHtml}
+              <div class="muted" style="margin-top: 5px; font-size: 0.78rem;">Предложил: ${escapeHtml(authorName)}</div>
             </div>
           `;
         }).join('');
